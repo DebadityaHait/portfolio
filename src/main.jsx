@@ -26,6 +26,7 @@ import './components/ProjectPreview.css';
 import './components/VisitorMascot.css';
 import ResumePage from './components/ResumePage';
 import ResumeAdmin from './components/ResumeAdmin';
+import ResumeActivity from './components/ResumeActivity';
 
 
 const email = 'debaditya2005hait@gmail.com';
@@ -216,4 +217,4 @@ function App() {
 }
 
 const route = window.location.pathname.replace(/\/$/, '');
-createRoot(document.getElementById('root')).render(route === '/admin/resumes' ? <ResumeAdmin/> : route === '/resumes' ? <ResumePage/> : <App/>);
+createRoot(document.getElementById('root')).render(route === '/admin/resumes/dashboard' ? <ResumeActivity/> : route === '/admin/resumes' ? <ResumeAdmin/> : route === '/resumes' ? <ResumePage/> : <App/>);

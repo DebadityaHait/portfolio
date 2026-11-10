@@ -70,6 +70,10 @@ curl -X PATCH https://dhait.de/api/agent/v1/links/example-company \
 
 The D1 migration creates the assignment and hashed credential tables. It must be applied before deploying this Worker. R2 continues to hold the PDFs. The Access policy must cover `/admin/resumes` and its subpaths, while `/resume/*` and `/api/agent/v1/*` must remain reachable without an Access login. Never expose the D1, R2, or Cloudflare account credentials to an agent.
 
+## Resume activity
+
+Company-specific resume links record request events in D1, including IP address, time, HTTP status, method, range, user agent, and available Cloudflare location and network metadata. The Access-protected dashboard at `/admin/resumes/dashboard` groups related requests into estimated sessions and displays raw events and classification reasons. Scanner and browser labels are heuristics, not proof that a person opened or read a document. PDF viewing can produce multiple requests; caches can serve repeat visits without a request reaching the Worker. Standard `/resume`, `/resume/sde`, `/resume/ai` and listed custom role links are not tracked. Event writes are best effort and do not block PDF responses; link resolution still depends on D1. Apply the D1 migrations before deploying. Requests and IPs remain in D1 until manually deleted.
+
 ## Cloudflare deployment
 
 The included configuration serves `dhait.de` and `www.dhait.de`. For your own deployment, update the account, Worker name, domains and D1 database ID in `wrangler.json`.

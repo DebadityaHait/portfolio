@@ -1,3 +1,5 @@
+import { serveResume } from './resumePdf.js';
+import { recordResumeRequest, activityApi } from './resumeActivity.js';
 import { agentApi, adminApi, personalizedVariant, reserveVariant, disableVariant } from './resumeLinks.js';
 import { starterScores } from './starterScores.js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
@@ -166,11 +168,12 @@ export default {
       if (typeof identity?.email !== 'string' || identity.email.toLowerCase() !== 'moistsyt@gmail.com') {
         return json({ error: 'Sign in through Cloudflare Access.' }, 403);
       }
-      if (path === '/admin/resumes' || path === '/admin/resumes/') {
+      if (['/admin/resumes', '/admin/resumes/', '/admin/resumes/dashboard', '/admin/resumes/dashboard/'].includes(path)) {
         if (!['GET', 'HEAD'].includes(request.method)) return json({ error: 'Method not allowed.' }, 405, { Allow: 'GET, HEAD' });
         const url = new URL(request.url); url.pathname = '/';
         return env.ASSETS.fetch(new Request(url, request));
       }
+      if (path === '/admin/resumes/activity') return activityApi(request, env);
       if (path.startsWith('/admin/resumes/manage/')) return adminApi(request, env, path.slice('/admin/resumes/manage'.length));
       if (path === '/admin/resumes/visibility') {
         if (!env.RESUMES) return json({ error: 'Resume storage is unavailable.' }, 503);
@@ -271,7 +274,6 @@ export default {
     }
     const customSlug = path.match(/^\/resume\/([a-z0-9]+(?:-[a-z0-9]+)*)$/)?.[1];
     if (Object.hasOwn(resumes, path) || customSlug) {
-      if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
       let role = path === '/resume' ? 'general' : path.slice(8);
       if (role.length > 60 || ['general', 'list', 'visibility', 'swe'].includes(customSlug)) return new Response('Not found', { status: 404 });
       let personalized = false;
@@ -280,21 +282,19 @@ export default {
         catch { return new Response('Resume temporarily unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } }); }
       }
       const standard = ['general', 'sde', 'ai'].includes(role);
-      const object = await env.RESUMES?.get(standard ? role : `custom/${role}`);
+      const metadata = standard ? null : await env.RESUMES?.head(`custom/${role}`);
+      const unlisted = personalized || (!standard && metadata?.customMetadata?.listed !== 'true');
+      if (!['GET', 'HEAD'].includes(request.method)) {
+        if (personalized || (!standard && metadata && metadata.customMetadata?.listed !== 'true')) recordResumeRequest(request, env, ctx, customSlug, 405);
+        return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
       const filename = personalized ? 'Debaditya_Hait_Resume.pdf' : (resumes[path] || `Debaditya_Hait_${role.replaceAll('-', '_')}_Resume.pdf`);
-      const unlisted = personalized || (!standard && object?.customMetadata?.listed !== 'true');
-      if (object) return new Response(request.method === 'HEAD' ? null : object.body, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${filename}"`, 'Content-Length': String(object.size), 'Cache-Control': unlisted ? 'private, no-store' : 'public, max-age=0, must-revalidate', 'ETag': object.httpEtag, 'X-Content-Type-Options': 'nosniff', ...(unlisted ? { 'X-Robots-Tag': 'noindex, nofollow' } : {}) } });
-      if (!standard) return new Response('Resume not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
-      if (role === 'general') return new Response('General resume not yet available', { status: 404, headers: { 'Cache-Control': 'no-store' } });
-      const url = new URL(request.url);
-      url.pathname = `/resume-files/${resumes[role === 'sde' ? '/resume/sde' : '/resume/ai']}`;
-      const response = await env.ASSETS.fetch(new Request(url, request));
-      if (response.status !== 304 && !response.headers.get('Content-Type')?.toLowerCase().startsWith('application/pdf')) return new Response('Resume unavailable', { status: 404 });
-      const headers = new Headers(response.headers);
-      headers.set('Content-Disposition', `inline; filename="${filename}"`);
-      if (personalized) { headers.set('Cache-Control', 'private, no-store'); headers.set('X-Robots-Tag', 'noindex, nofollow'); }
-      headers.set('X-Content-Type-Options', 'nosniff');
-      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+      const fallback = role === 'sde' ? resumes['/resume/sde'] : role === 'ai' ? resumes['/resume/ai'] : null;
+      let result;
+      try { result = await serveResume(request, env, {role, standard, filename, unlisted, fallback}); }
+      catch { result = new Response('Resume temporarily unavailable', {status:503,headers:{'Cache-Control':'no-store'}}); }
+      if (personalized || (!standard && metadata && metadata.customMetadata?.listed !== 'true')) recordResumeRequest(request, env, ctx, customSlug, result.status);
+      return result;
     }
     if (path.startsWith('/resume/')) return new Response('Resume not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
