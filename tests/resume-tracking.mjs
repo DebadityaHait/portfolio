@@ -75,6 +75,10 @@ r=await call('/resume/company');assert((await r.text())==='%PDF-new','latest upl
 r=await call('/admin/resumes/manage/links/company',{method:'DELETE',auth:'admin'});assert(r.status===200,'delete assignment');
 r=await call('/admin/resumes/analyst',{method:'DELETE',auth:'admin'});assert(r.status===200,'delete unused variant');
 r=await call('/api/agent/v1/links/company',{auth:token});assert(r.status===404,'deleted link');
+r=await call('/resume/company');assert(r.status===302&&r.headers.get('location')==='/resume'&&r.headers.get('cache-control')==='no-store','missing resume redirects to base');
+r=await call('/resume/unknown');assert(r.status===302&&r.headers.get('location')==='/resume','unknown slug redirects');
+r=await call('/resume/UPPER');assert(r.status===302&&r.headers.get('location')==='/resume','invalid slug redirects');
+r=await call('/resume');assert(r.status===404&&!r.headers.has('location'),'base missing does not loop');
 r=await call('/admin/resumes/manage/tokens',{auth:'admin'});const id=(await r.json()).tokens[0].id;
 await call(`/admin/resumes/manage/tokens/${id}`,{method:'DELETE',auth:'admin'});r=await call('/api/agent/v1/variants',{auth:token});assert(r.status===401,'revoked');
 console.log('Resume tracking, authorization, classification, range requests, concurrency, logging failures, and existing link behavior passed.');

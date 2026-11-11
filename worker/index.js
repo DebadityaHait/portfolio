@@ -275,7 +275,7 @@ export default {
     const customSlug = path.match(/^\/resume\/([a-z0-9]+(?:-[a-z0-9]+)*)$/)?.[1];
     if (Object.hasOwn(resumes, path) || customSlug) {
       let role = path === '/resume' ? 'general' : path.slice(8);
-      if (role.length > 60 || ['general', 'list', 'visibility', 'swe'].includes(customSlug)) return new Response('Not found', { status: 404 });
+      if (role.length > 60 || ['general', 'list', 'visibility', 'swe'].includes(customSlug)) return new Response(null, { status: 302, headers: { Location: '/resume', 'Cache-Control': 'no-store' } });
       let personalized = false;
       if (!Object.hasOwn(resumes, path)) {
         try { const assigned = await personalizedVariant(env, role); if (assigned) { role = assigned; personalized = true; } }
@@ -293,10 +293,11 @@ export default {
       let result;
       try { result = await serveResume(request, env, {role, standard, filename, unlisted, fallback}); }
       catch { result = new Response('Resume temporarily unavailable', {status:503,headers:{'Cache-Control':'no-store'}}); }
+      if (path !== '/resume' && result.status === 404) result = new Response(null, { status: 302, headers: { Location: '/resume', 'Cache-Control': 'no-store' } });
       if (personalized || (!standard && metadata && metadata.customMetadata?.listed !== 'true')) recordResumeRequest(request, env, ctx, customSlug, result.status);
       return result;
     }
-    if (path.startsWith('/resume/')) return new Response('Resume not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    if (path.startsWith('/resume/')) return new Response(null, { status: 302, headers: { Location: '/resume', 'Cache-Control': 'no-store' } });
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     try {
       if (path === '/api/resumes' && request.method === 'GET') {
