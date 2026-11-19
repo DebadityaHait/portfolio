@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
-const sql = new DatabaseSync(':memory:'); sql.exec(readFileSync('migrations/0003_resume_links.sql', 'utf8')); sql.exec(readFileSync('migrations/0004_resume_activity.sql', 'utf8'));
+const sql = new DatabaseSync(':memory:'); sql.exec(readFileSync('migrations/0003_resume_links.sql', 'utf8')); sql.exec(readFileSync('migrations/0004_resume_activity.sql', 'utf8')); sql.exec(readFileSync('migrations/0005_resume_request_kind.sql', 'utf8'));
 const DB = { prepare(query) { return { bind(...args) { return { async run() { const result = sql.prepare(query).run(...args); return {meta:{changes:Number(result.changes)}}; }, async all() { return {results:sql.prepare(query).all(...args)}; }, async first() { return sql.prepare(query).get(...args) || null; } }; } }; }, async batch(statements) { sql.exec('BEGIN'); try { let values=[]; for(const statement of statements) values.push(await statement.run()); sql.exec('COMMIT'); return values; } catch(error) { sql.exec('ROLLBACK'); throw error; } } };
 // Statements without bind are used by listing queries.
 const original = DB.prepare; DB.prepare = function(query) { const prepared=original.call(this,query); return { ...prepared, all:()=>prepared.bind().all(), run:()=>prepared.bind().run(), first:()=>prepared.bind().first() }; };
@@ -17,7 +17,7 @@ function wrap(key,v){return {...v,key,uploaded:new Date(),size:v.bytes.length,et
 let counter=0;
 const RESUMES={async get(key,options={}){const v=objects.get(key);if(!v)return null;if(options.onlyIf && options.onlyIf.etagMatches!==v.etag)return null; const obj=wrap(key,v);if(options.range)obj.body=new Blob([v.bytes.slice(options.range.offset,options.range.offset+options.range.length)]).stream();return obj},async head(key){return this.get(key)},async put(key,bytes,opts={}){if(opts.onlyIf instanceof Headers&&opts.onlyIf.get('If-None-Match')==='*'&&objects.has(key))return null;if(typeof bytes==='string')bytes=new TextEncoder().encode(bytes);if(bytes instanceof ArrayBuffer)bytes=new Uint8Array(bytes);const value={bytes,etag:String(++counter),customMetadata:opts.customMetadata||{},httpMetadata:opts.httpMetadata||{}};objects.set(key,value);return wrap(key,value)},async delete(key){objects.delete(key)},async list({prefix}){return {objects:[...objects].filter(([k])=>k.startsWith(prefix)).map(([k,v])=>wrap(k,v)),truncated:false}}};
 const env={DB,RESUMES,RESUME_ACCESS_AUD:aud,ASSETS:{fetch:async request=>{if(!new URL(request.url).pathname.endsWith('.pdf'))return new Response('<html></html>');const data='%PDF-fallback';const range=request.headers.get('range')?.match(/^bytes=(\d+)-(\d+)$/);if(range){const start=+range[1],end=Math.min(+range[2],data.length-1);return new Response(data.slice(start,end+1),{status:206,headers:{'Content-Type':'application/pdf','Content-Range':`bytes ${start}-${end}/${data.length}`}})}return new Response(request.method==='HEAD'?null:data,{headers:{'Content-Type':'application/pdf','Content-Length':String(data.length)}})}}};
-async function call(path,{method='GET',body,auth,headers={}}={}) {const h=new Headers(headers);if(auth==='admin')h.set('Cf-Access-Jwt-Assertion',access);if(auth&&auth!=='admin')h.set('Authorization',`Bearer ${auth}`);if(method!=='GET')h.set('Origin','https://dhait.de');if(body&&typeof body==='object'){h.set('Content-Type','application/json');body=JSON.stringify(body)}let pending=[];const result=await worker.fetch(new Request('https://dhait.de'+path,{method,headers:h,...(body?{body}:{})}),env,{waitUntil(p){pending.push(p)}});await Promise.all(pending);return result}
+async function call(path,{method='GET',body,auth,headers={},viewer=false}={}) {if(!viewer && /^\/resume(?:\/[^?]*)?$/.test(path))path+=(path.includes('?')?'&':'?')+'file=1';const h=new Headers(headers);if(auth==='admin')h.set('Cf-Access-Jwt-Assertion',access);if(auth&&auth!=='admin')h.set('Authorization',`Bearer ${auth}`);if(method!=='GET')h.set('Origin','https://dhait.de');if(body&&typeof body==='object'){h.set('Content-Type','application/json');body=JSON.stringify(body)}let pending=[];const result=await worker.fetch(new Request('https://dhait.de'+path,{method,headers:h,...(body?{body}:{})}),env,{waitUntil(p){pending.push(p)}});await Promise.all(pending);return result}
 const assert=(v,m)=>{if(!v)throw Error(m)};
 let protectedPage=await call('/admin/resumes/dashboard');assert(protectedPage.status===403,'dashboard requires Access');
 protectedPage=await call('/admin/resumes/dashboard',{auth:'admin'});assert(protectedPage.status===200&&(await protectedPage.text()).includes('<html>'),'authenticated dashboard page');
@@ -28,6 +28,8 @@ r=await call('/api/agent/v1/links',{method:'POST',auth:token,body:{slug:'linear'
 r=await call('/api/agent/v1/links',{method:'POST',auth:token,body:{slug:'linear',variant:'ai'}});assert(r.status===409,'duplicate');
 r=await call('/api/agent/v1/links/linear',{method:'PATCH',auth:token,body:{variant:'ai',revision:1}});assert(r.status===200&&(await r.json()).revision===2,'reassign');
 r=await call('/api/agent/v1/links/linear',{method:'PATCH',auth:token,body:{variant:'sde',revision:1}});assert(r.status===409,'stale revision');
+r=await call('/resume/linear',{viewer:true});assert(r.status===200&&(await r.text()).includes('<html>'),'viewer HTML');
+r=await call('/resume/linear?download=1',{viewer:true});assert(r.status===200&&r.headers.get('content-disposition').startsWith('attachment;'),'attachment filename');
 r=await call('/resume/linear');assert(r.status===200&&r.headers.get('content-disposition').includes('Debaditya_Hait_Resume.pdf')&&r.headers.get('cache-control').includes('no-store'),'public fallback');
 r=await call('/resume/linear',{headers:{Range:'bytes=0-3'}});assert(r.status===206&&(await r.text())==='%PDF'&&r.headers.get('content-range')==='bytes 0-3/13','static fallback forwards range');
 r=await call('/resume/linear',{method:'HEAD'});assert(r.status===200&&(await r.text())===''&&r.headers.get('content-length')==='13','static fallback HEAD');
@@ -75,9 +77,9 @@ r=await call('/resume/company');assert((await r.text())==='%PDF-new','latest upl
 r=await call('/admin/resumes/manage/links/company',{method:'DELETE',auth:'admin'});assert(r.status===200,'delete assignment');
 r=await call('/admin/resumes/analyst',{method:'DELETE',auth:'admin'});assert(r.status===200,'delete unused variant');
 r=await call('/api/agent/v1/links/company',{auth:token});assert(r.status===404,'deleted link');
-r=await call('/resume/company');assert(r.status===302&&r.headers.get('location')==='/resume'&&r.headers.get('cache-control')==='no-store','missing resume redirects to base');
-r=await call('/resume/unknown');assert(r.status===302&&r.headers.get('location')==='/resume','unknown slug redirects');
-r=await call('/resume/UPPER');assert(r.status===302&&r.headers.get('location')==='/resume','invalid slug redirects');
+r=await call('/resume/company');assert(r.status===302&&r.headers.get('location')==='/resume?file=1'&&r.headers.get('cache-control')==='no-store','missing resume redirects to base');
+r=await call('/resume/unknown');assert(r.status===302&&r.headers.get('location')==='/resume?file=1','unknown slug redirects');
+r=await call('/resume/UPPER');assert(r.status===302&&r.headers.get('location')==='/resume?file=1','invalid slug redirects');
 r=await call('/resume');assert(r.status===404&&!r.headers.has('location'),'base missing does not loop');
 r=await call('/admin/resumes/manage/tokens',{auth:'admin'});const id=(await r.json()).tokens[0].id;
 await call(`/admin/resumes/manage/tokens/${id}`,{method:'DELETE',auth:'admin'});r=await call('/api/agent/v1/variants',{auth:token});assert(r.status===401,'revoked');

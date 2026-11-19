@@ -152,7 +152,9 @@ async function recentMusic(request, env, ctx) {
 
 export default {
   async fetch(request, env, ctx) {
-    const path = new URL(request.url).pathname;
+    const requestUrl = new URL(request.url);
+    const path = requestUrl.pathname;
+    const resumeFile = requestUrl.searchParams.get('file') === '1' || requestUrl.searchParams.get('download') === '1';
     const resumes = {
       '/resume': 'Debaditya_Hait_Resume.pdf',
       '/resume/sde': 'Debaditya_Hait_SDE_Resume.pdf',
@@ -291,13 +293,24 @@ export default {
       const filename = personalized ? 'Debaditya_Hait_Resume.pdf' : (resumes[path] || `Debaditya_Hait_${role.replaceAll('-', '_')}_Resume.pdf`);
       const fallback = role === 'sde' ? resumes['/resume/sde'] : role === 'ai' ? resumes['/resume/ai'] : null;
       let result;
-      try { result = await serveResume(request, env, {role, standard, filename, unlisted, fallback}); }
+      const pdfRequest = resumeFile ? request : new Request(request.url, { method: 'HEAD', headers: request.headers });
+      try { result = await serveResume(pdfRequest, env, {role, standard, filename, unlisted, fallback}); }
       catch { result = new Response('Resume temporarily unavailable', {status:503,headers:{'Cache-Control':'no-store'}}); }
-      if (path !== '/resume' && result.status === 404) result = new Response(null, { status: 302, headers: { Location: '/resume', 'Cache-Control': 'no-store' } });
-      if (personalized || (!standard && metadata && metadata.customMetadata?.listed !== 'true')) recordResumeRequest(request, env, ctx, customSlug, result.status);
+      if (path !== '/resume' && result.status === 404) result = new Response(null, { status: 302, headers: { Location: resumeFile ? `/resume?${requestUrl.searchParams.get('download') === '1' ? 'download' : 'file'}=1` : '/resume', 'Cache-Control': 'no-store' } });
+      if (!resumeFile && result.status === 200) {
+        const url = new URL(request.url); url.pathname = '/'; url.search = '';
+        const html = await env.ASSETS.fetch(new Request(url, { method: request.method }));
+        const headers = new Headers(html.headers); headers.set('Cache-Control', unlisted ? 'private, no-store' : 'no-cache');
+        if (unlisted) headers.set('X-Robots-Tag', 'noindex, nofollow');
+        result = new Response(request.method === 'HEAD' ? null : html.body, {status:html.status,headers});
+      } else if (resumeFile && requestUrl.searchParams.get('download') === '1' && [200,206].includes(result.status)) {
+        const headers = new Headers(result.headers); headers.set('Content-Disposition', `attachment; filename="${filename}"`);
+        result = new Response(result.body, {status:result.status,headers});
+      }
+      if (personalized || (!standard && metadata && metadata.customMetadata?.listed !== 'true')) recordResumeRequest(request, env, ctx, customSlug, result.status, resumeFile ? (requestUrl.searchParams.get('download') === '1' ? 'download' : 'pdf') : 'viewer');
       return result;
     }
-    if (path.startsWith('/resume/')) return new Response(null, { status: 302, headers: { Location: '/resume', 'Cache-Control': 'no-store' } });
+    if (path.startsWith('/resume/')) return new Response(null, { status: 302, headers: { Location: resumeFile ? `/resume?${requestUrl.searchParams.get('download') === '1' ? 'download' : 'file'}=1` : '/resume', 'Cache-Control': 'no-store' } });
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     try {
       if (path === '/api/resumes' && request.method === 'GET') {

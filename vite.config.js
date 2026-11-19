@@ -8,6 +8,7 @@ export default defineConfig({
       build: {
         rollupOptions: {
           output: {
+            assetFileNames: asset => asset.name?.endsWith('.mjs') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
             manualChunks: {
               motion: ['motion/react'],
               sketch: ['roughjs'],

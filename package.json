@@ -17,6 +17,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "jose": "^6.2.15",
     "motion": "^14.4.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "roughjs": "^4.6.6"

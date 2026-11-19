@@ -21,7 +21,7 @@ export default function ResumePage() {
         {[...resumes.filter(item => item.href !== '/resume' || generalAvailable), ...otherResumes.map(item => ({ title: item.title, description: 'A resume tailored to this role.', href: `/resume/${item.slug}`, filename: `Debaditya_Hait_${item.slug.replaceAll('-', '_')}_Resume.pdf` }))].map(item => <section className="resume-item" key={item.href}>
           <FilePdf size={28} weight="duotone" aria-hidden="true"/>
           <div><h2>{item.title}</h2><p>{item.description}</p>
-            <div className="resume-actions"><a href={item.href}>Open resume <ArrowUpRight size={15}/></a><a href={item.href} download={item.filename}>Download PDF</a></div>
+            <div className="resume-actions"><a href={item.href}>Open resume <ArrowUpRight size={15}/></a><a href={`${item.href}?download=1`}>Download PDF</a></div>
           </div>
         </section>)}
       </div>

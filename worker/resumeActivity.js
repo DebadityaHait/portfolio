@@ -22,11 +22,11 @@ function browser(ua) {
   if (!m) return null;
   return `${({Edg:'Edge',OPR:'Opera',CriOS:'Chrome iOS',Version:'Safari'})[m[1]] || m[1]} ${m[2]}`;
 }
-export function recordResumeRequest(request, env, ctx, slug, status) {
+export function recordResumeRequest(request, env, ctx, slug, status, kind = 'legacy') {
   if (!env.DB || !ctx?.waitUntil) return;
   const cf = request.cf || {}, ua = text(request.headers.get('user-agent'), 512), { classification, reasons } = classify(request);
-  const values = [Date.now(), slug, text(request.headers.get('cf-connecting-ip'), 64), request.method, status, text(request.headers.get('range'), 256), ua, text(cf.country, 8), text(cf.city, 128), Number.isInteger(cf.asn) ? cf.asn : null, text(cf.asOrganization, 256), browser(ua || ''), classification, JSON.stringify(reasons)];
-  ctx.waitUntil(Promise.resolve().then(() => env.DB.prepare('INSERT INTO resume_request_events (occurred_at,slug,ip,method,status,range_header,user_agent,country,city,asn,organization,browser,classification,reasons) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...values).run()).catch(() => {}));
+  const values = [Date.now(), slug, text(request.headers.get('cf-connecting-ip'), 64), request.method, status, text(request.headers.get('range'), 256), ua, text(cf.country, 8), text(cf.city, 128), Number.isInteger(cf.asn) ? cf.asn : null, text(cf.asOrganization, 256), browser(ua || ''), classification, JSON.stringify(reasons), kind];
+  ctx.waitUntil(Promise.resolve().then(() => env.DB.prepare('INSERT INTO resume_request_events (occurred_at,slug,ip,method,status,range_header,user_agent,country,city,asn,organization,browser,classification,reasons,request_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...values).run()).catch(() => {}));
 }
 export async function activityApi(request, env) {
   if (request.method !== 'GET') return Response.json({error:'Method not allowed.'},{status:405,headers:{'Cache-Control':'no-store'}});

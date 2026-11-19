@@ -216,5 +216,6 @@ function App() {
   </div>;
 }
 
+const ResumeViewer = React.lazy(() => import('./components/ResumeViewer.jsx'));
 const route = window.location.pathname.replace(/\/$/, '');
-createRoot(document.getElementById('root')).render(route === '/admin/resumes/dashboard' ? <ResumeActivity/> : route === '/admin/resumes' ? <ResumeAdmin/> : route === '/resumes' ? <ResumePage/> : <App/>);
+createRoot(document.getElementById('root')).render(route === '/admin/resumes/dashboard' ? <ResumeActivity/> : route === '/admin/resumes' ? <ResumeAdmin/> : route === '/resumes' ? <ResumePage/> : (route === '/resume' || route.startsWith('/resume/')) ? <React.Suspense fallback={<main>Loading resume…</main>}><ResumeViewer/></React.Suspense> : <App/>);
