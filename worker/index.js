@@ -150,6 +150,35 @@ async function recentMusic(request, env, ctx) {
   } catch { return json({ available: false, profile }, 502); }
 }
 
+function resumePageMetadata(html, path) {
+  const title = path === '/resumes' || path === '/resumes/' ? 'Debaditya Hait | Resumes' : path === '/resume/sde' ? 'Debaditya Hait | Software Engineering Resume' : path === '/resume/ai' ? 'Debaditya Hait | AI / ML Engineering Resume' : 'Debaditya Hait | Resume';
+  const description = 'View or download Debaditya Hait’s resume, including engineering experience, projects, and open-source work.';
+  const url = `https://dhait.de${path === '/resumes/' ? '/resumes' : path}`;
+  const escape = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const safeTitle = escape(title), safeDescription = escape(description), safeUrl = escape(url);
+  return html
+    .replace(/<title>[^<]*<\/title>/, `<title>${safeTitle}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*("\s*\/>)/, `$1${safeDescription}$2`)
+    .replace(/(<meta property="og:title" content=")[^"]*("\s*\/>)/, `$1${safeTitle}$2`)
+    .replace(/(<meta property="og:description" content=")[^"]*("\s*\/>)/, `$1${safeDescription}$2`)
+    .replace(/(<meta property="og:url" content=")[^"]*("\s*\/>)/, `$1${safeUrl}$2`)
+    .replace(/(<link rel="canonical" href=")[^"]*("\s*\/>)/, `$1${safeUrl}$2`)
+    .replaceAll('https://dhait.de/assets/share-portfolio.png', 'https://dhait.de/assets/share-resume.png')
+    .replaceAll('Debaditya Hait — software and open source', 'Debaditya Hait — resume')
+    .replace(/(<meta name="twitter:title" content=")[^"]*("\s*\/>)/, `$1${safeTitle}$2`)
+    .replace(/(<meta name="twitter:description" content=")[^"]*("\s*\/>)/, `$1${safeDescription}$2`);
+}
+async function resumeHtml(request, env, path, unlisted = false) {
+  const url = new URL(request.url); url.pathname = '/'; url.search = '';
+  const response = await env.ASSETS.fetch(new Request(url, {method:'GET'}));
+  if (!response.ok) return response;
+  const html = resumePageMetadata(await response.text(), path);
+  const headers = new Headers(response.headers); headers.delete('Content-Length'); headers.delete('ETag');
+  headers.set('Cache-Control', unlisted ? 'private, no-store' : 'no-cache');
+  if (unlisted) headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return new Response(request.method === 'HEAD' ? null : html, {status:response.status,headers});
+}
+
 export default {
   async fetch(request, env, ctx) {
     const requestUrl = new URL(request.url);
@@ -269,10 +298,7 @@ export default {
       if (!env.RESUMES) return new Response('Temporarily unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
       const setting = await env.RESUMES.get('selector-visibility');
       if (setting && (await setting.text()) !== 'public') return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
-      const url = new URL(request.url); url.pathname = '/';
-      const response = await env.ASSETS.fetch(new Request(url, request));
-      const headers = new Headers(response.headers); headers.set('Cache-Control', 'no-store');
-      return new Response(response.body, { status: response.status, headers });
+      return resumeHtml(request, env, path);
     }
     const customSlug = path.match(/^\/resume\/([a-z0-9]+(?:-[a-z0-9]+)*)$/)?.[1];
     if (Object.hasOwn(resumes, path) || customSlug) {
@@ -298,11 +324,7 @@ export default {
       catch { result = new Response('Resume temporarily unavailable', {status:503,headers:{'Cache-Control':'no-store'}}); }
       if (path !== '/resume' && result.status === 404) result = new Response(null, { status: 302, headers: { Location: resumeFile ? `/resume?${requestUrl.searchParams.get('download') === '1' ? 'download' : 'file'}=1` : '/resume', 'Cache-Control': 'no-store' } });
       if (!resumeFile && result.status === 200) {
-        const url = new URL(request.url); url.pathname = '/'; url.search = '';
-        const html = await env.ASSETS.fetch(new Request(url, { method: request.method }));
-        const headers = new Headers(html.headers); headers.set('Cache-Control', unlisted ? 'private, no-store' : 'no-cache');
-        if (unlisted) headers.set('X-Robots-Tag', 'noindex, nofollow');
-        result = new Response(request.method === 'HEAD' ? null : html.body, {status:html.status,headers});
+        result = await resumeHtml(request, env, path, unlisted);
       } else if (resumeFile && requestUrl.searchParams.get('download') === '1' && [200,206].includes(result.status)) {
         const headers = new Headers(result.headers); headers.set('Content-Disposition', `attachment; filename="${filename}"`);
         result = new Response(result.body, {status:result.status,headers});
