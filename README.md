@@ -1,6 +1,6 @@
 # Debaditya Hait’s portfolio
 
-Personal website with open source contributions, selected projects, research experience, Last.fm listening history, and an interactive dinosaur runner.
+Personal website with open source contributions, selected projects, research experience, Spotify listening history, and an interactive dinosaur runner.
 
 **Live: [dhait.de](https://dhait.de)**
 
@@ -13,12 +13,12 @@ Requires Node.js 22.12 or newer.
 ```powershell
 npm ci
 Copy-Item .dev.vars.example .dev.vars
-# Add a Last.fm API key to .dev.vars.
+# Add Spotify app credentials to .dev.vars; see Spotify setup below.
 npm run db:local
 npm run dev
 ```
 
-The Vite plugin runs the client and Worker APIs together. Without a Last.fm key, the portfolio and game still work; the music panel displays an unavailable state.
+The Vite plugin runs the client and Worker APIs together. Without Spotify credentials, the portfolio and game still work; the music panel displays an unavailable state.
 
 ```powershell
 npm run build
@@ -27,13 +27,17 @@ npm run preview
 
 Build output is written to `dist/client` and `dist/worker`. Keep `.dev.vars`, `.env` and build output out of version control.
 
+## Spotify setup
+
+Create a Spotify app and register `http://127.0.0.1:43891/callback` as a redirect URI. Put its client ID and secret in the ignored `.dev.vars` file, then run `node scripts/spotify-auth.mjs` on Windows and approve the requested listening-history permissions. This writes the refresh token to `.dev.vars`. Add all three Spotify values as Cloudflare Worker secrets for deployment; never commit them. The app owner needs Spotify Premium for development-mode apps. Spotify refresh tokens expire after six months: repeat authorization and replace the Worker refresh-token secret. The Worker keeps any rotated refresh token in its private R2 binding. Spotify's official logo is used for attribution.
+
 ## Features
 
 - General and role-specific resumes with stable public URLs and a Cloudflare Access-protected upload page. The `RESUMES` R2 binding stores replacements; the original SDE and AI PDFs remain the fallback until each is updated.
 - Project screenshots, contribution links, institution logos, and contact links for email and LinkedIn.
 - Three desk palettes, light/dark themes, reduced-motion support, draggable stickers, and optional sounds.
 - An interactive portrait that follows the mouse or looks toward taps on touchscreens, with tap/keyboard reactions and visitor greetings. Tracking pauses offscreen, in hidden tabs, and with reduced motion. Approximate city greetings use Cloudflare metadata when available; local previews use a time-of-day fallback.
-- Last.fm current/recent tracks and album covers. The API key stays in the Worker.
+- Spotify current/recent tracks and album covers. Credentials stay in the Worker.
 - A dinosaur runner integrated into the contact banner, with an expandable view and a shared leaderboard.
 - Space, Up or tap to jump; Down or Ctrl to crouch. Restart is an explicit action after a crash.
 - The highest unshared score survives replay and refresh in the same tab. Submitted scores and nicknames are public.
@@ -84,11 +88,13 @@ The included configuration serves `dhait.de` and `www.dhait.de`. For your own de
 npx wrangler login
 # For a new deployment: npx wrangler d1 create portfolio-dino
 npm run db:remote
-npx wrangler secret put LASTFM_API_KEY
+npx wrangler secret put SPOTIFY_CLIENT_ID
+npx wrangler secret put SPOTIFY_CLIENT_SECRET
+npx wrangler secret put SPOTIFY_REFRESH_TOKEN
 npm run deploy
 ```
 
-Set `LASTFM_USERNAME` in Wrangler vars. Local `.dev.vars` values are not uploaded automatically. [Create a Last.fm API key](https://www.last.fm/api/account/create).
+Local `.dev.vars` values are not uploaded automatically. Set the Spotify credentials as Worker secrets.
 
 `cloudflare/redirects.json` describes the zone redirect from HTTP and `www` to the HTTPS apex domain, preserving paths and query strings. Apply that rule in Cloudflare’s zone Redirect Rules; Wrangler’s Worker deployment does not manage zone rules.
 
@@ -100,13 +106,13 @@ Leaderboard reads are cached at the edge for 60 seconds. If D1 is unavailable, t
 
 | Route | Response |
 |---|---|
-| `GET /api/music/recent` | Current/latest track, recent tracks, artwork and Last.fm profile. |
+| `GET /api/music/recent` | Current/latest track, recent tracks, artwork and Spotify links. |
 | `GET /api/visitor` | Approximate visitor city, or an empty string when unavailable. Private, uncached response; no database or external lookup. |
 | `GET /api/dino/leaderboard` | Top ten entries, ranked by score then submission time. |
 | `POST /api/dino/scores` | Accepts `{ "nickname": "your name", "score": 123 }` and returns the updated leaderboard. |
 
 ## Content and licenses
 
-Content snapshots are in `src/data`. Contribution links retain their upstream status, and concept project images are labeled. Brand assets are local snapshots; album artwork loads from Last.fm when its panel is open.
+Content snapshots are in `src/data`. Contribution links retain their upstream status, and concept project images are labeled. Brand assets are local snapshots; album artwork loads from Spotify when its panel is open.
 
 See [asset credits](ASSET_CREDITS.md), [brand sources](docs/BRAND_SOURCES.md), and [runner source notes](src/game/SOURCES.md). Required license files are included under `public/licenses` and the relevant asset directories.

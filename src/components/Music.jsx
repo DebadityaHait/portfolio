@@ -6,7 +6,7 @@ import { playDeskSound } from './DeskScene';
 export function MusicSticker({ onOpen }) {
   const reduced = useReducedMotion();
   return <div className="music-dock">
-    <motion.button className="headphones music-trigger" type="button" aria-label="Open Debaditya’s recent music on Last.fm" aria-haspopup="dialog"
+    <motion.button className="headphones music-trigger" type="button" aria-label="Open Debaditya’s recent music on Spotify" aria-haspopup="dialog"
       whileHover={reduced ? undefined : { rotate: -5, y: -3 }} whileTap={{ scale: .96 }}
       onClick={() => { playDeskSound(); onOpen(); }}>
       <img src="/assets/headphones.webp" alt="" width="113" height="113" />
@@ -63,14 +63,14 @@ export function MusicPanel({ onClose }) {
   return <div className="music-panel">
     <div className="dialog-heading"><div><span className="handwritten">A little background music</span><h2>On my headphones</h2></div><button className="icon-button" aria-label="Close recent music" onClick={onClose}><X size={24} /></button></div>
     <div aria-live="polite">
-      {status === 'loading' ? <div className="music-placeholder"><MusicNote size={32} /><p>Finding the latest track…</p></div> : status === 'unavailable' ? <div className="music-placeholder"><MusicNote size={32} /><h3>The record’s taking a break.</h3><p>My listening history is still over on Last.fm.</p><button className="text-button" onClick={() => setAttempt(n => n + 1)}><ArrowClockwise size={16} />Try again</button></div> : !data.current ? <div className="music-placeholder"><MusicNote size={32} /><p>No recent scrobbles yet. Check back after the next listening session.</p></div> : <>
+      {status === 'loading' ? <div className="music-placeholder"><MusicNote size={32} /><p>Finding the latest track…</p></div> : status === 'unavailable' ? <div className="music-placeholder"><MusicNote size={32} /><h3>The record’s taking a break.</h3><p>Spotify is unavailable right now.</p><button className="text-button" onClick={() => setAttempt(n => n + 1)}><ArrowClockwise size={16} />Try again</button></div> : !data.current ? <div className="music-placeholder"><MusicNote size={32} /><p>No recent tracks yet. Check back after the next listening session.</p></div> : <>
         <div className={`current-track ${data.current.nowPlaying ? 'is-playing' : ''}`}>
-          <Cover track={data.current} />
+          <a href={data.current.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${data.current.name} on Spotify`}><Cover track={data.current} /></a>
           <div><span className="track-status">{data.current.nowPlaying ? <><i className="playing-indicator" />Listening now</> : 'Last played'}</span><a href={data.current.url} target="_blank" rel="noopener noreferrer"><h3>{data.current.name}</h3></a><p>{data.current.artist}</p>{data.current.album && <small>{data.current.album}</small>}{!data.current.nowPlaying && <time dateTime={data.current.playedAt || undefined}>{playedTime(data.current.playedAt)}</time>}</div>
         </div>
         {data.recent.length > 0 && <div className="recent-tracks"><h3 className="handwritten">Before this</h3>{data.recent.map((track, index) => <a href={track.url} target="_blank" rel="noopener noreferrer" className="recent-track" key={`${track.playedAt}-${index}`}><Cover track={track} small /><span><strong>{track.name}</strong><small>{track.artist}</small></span><ArrowUpRight size={16} /></a>)}</div>}
       </>}
     </div>
-    <a className="music-profile text-button" href={data?.profile || 'https://www.last.fm/user/zvrz'} target="_blank" rel="noopener noreferrer">zvrz on Last.fm<ArrowUpRight size={17} /></a>
+    <a className="music-profile text-button" href={data?.current?.url || 'https://open.spotify.com/'} target="_blank" rel="noopener noreferrer" aria-label="Listen on Spotify"><img className="spotify-logo" src="/assets/spotify-logo.svg" alt="Spotify" /><ArrowUpRight size={17} /></a>
   </div>;
 }

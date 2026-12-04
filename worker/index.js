@@ -1,3 +1,4 @@
+import { recentMusic } from './spotify.js';
 import { serveResume } from './resumePdf.js';
 import { recordResumeRequest, activityApi } from './resumeActivity.js';
 import { agentApi, adminApi, personalizedVariant, reserveVariant, disableVariant } from './resumeLinks.js';
@@ -96,58 +97,6 @@ async function saveScore(request, env, ctx) {
   return json({ scores, sharingAvailable: true }, 200, {
     'Set-Cookie': `dino_visitor=${id}; Path=/api/dino; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`,
   });
-}
-
-function httpsUrl(value, host) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && (!host || url.hostname === host || url.hostname.endsWith(`.${host}`)) ? url.href : null;
-  } catch { return null; }
-}
-
-function albumImage(images) {
-  if (!Array.isArray(images)) return null;
-  const hosts = new Set(['lastfm.freetls.fastly.net', 'lastfm-img.freetls.fastly.net']);
-  for (const size of ['extralarge', 'large', 'medium', 'small', '']) {
-    for (const image of images.filter(image => image.size === size)) {
-      const candidate = httpsUrl(image['#text']);
-      if (candidate && hosts.has(new URL(candidate).hostname)) return candidate;
-    }
-  }
-  return null;
-}
-
-async function recentMusic(request, env, ctx) {
-  const username = env.LASTFM_USERNAME || 'zvrz';
-  const profile = `https://www.last.fm/user/${encodeURIComponent(username)}`;
-  if (!env.LASTFM_API_KEY) return json({ available: false, profile }, 503);
-  const cache = caches.default;
-  const key = new Request(new URL(`/__music_cache/v2/${encodeURIComponent(username)}`, request.url));
-  const cached = await cache.match(key);
-  if (cached) return cached;
-  try {
-    const url = new URL('https://ws.audioscrobbler.com/2.0/');
-    url.search = new URLSearchParams({ method: 'user.getrecenttracks', user: username, api_key: env.LASTFM_API_KEY, format: 'json', limit: '4' });
-    const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
-    if (!response.ok) throw new Error('Last.fm unavailable');
-    const data = await response.json();
-    if (data.error || !data.recenttracks) throw new Error('Last.fm returned an error');
-    const raw = data.recenttracks.track || [];
-    const tracks = (Array.isArray(raw) ? raw : [raw]).map(track => ({
-      name: String(track.name || 'Untitled'),
-      artist: String(track.artist?.['#text'] || 'Unknown artist'),
-      album: String(track.album?.['#text'] || ''),
-      url: httpsUrl(track.url, 'last.fm') || profile,
-      image: albumImage(track.image),
-      nowPlaying: track['@attr']?.nowplaying === 'true',
-      playedAt: track.date?.uts ? new Date(Number(track.date.uts) * 1000).toISOString() : null,
-    }));
-    const result = json({ available: true, profile, current: tracks[0] || null, recent: tracks.slice(1).filter(t => !t.nowPlaying).slice(0, 3) }, 200, {
-      'Cache-Control': 'public, max-age=30',
-    });
-    ctx.waitUntil(cache.put(key, result.clone()));
-    return result;
-  } catch { return json({ available: false, profile }, 502); }
 }
 
 function resumePageMetadata(html, path) {
@@ -362,7 +311,7 @@ export default {
       }
       return json({ error: 'Not found.' }, 404);
     } catch {
-      // Do not log upstream URLs: the Last.fm API key is a query parameter.
+      // Do not log upstream credentials or tokens.
       if (path === '/api/dino/scores') return json({ error: 'The shared board is temporarily unavailable. Your run is saved in this tab; try sharing again later.' }, 503);
       return json({ error: 'This feature is taking a break. Please try again shortly.' }, 503);
     }

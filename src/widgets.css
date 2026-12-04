@@ -27,7 +27,7 @@
 .music-placeholder .text-button { color:var(--accent); display:flex; align-items:center; gap:6px; background:none; }
 .current-track { display:flex; gap:20px; align-items:center; background:var(--paper-raised); padding:20px; border:1px solid var(--border); border-radius:3px; margin-top:24px; }
 .current-track>div { min-width:0; }
-.album-cover { width:112px; height:112px; flex:0 0 112px; display:grid; place-items:center; background:color-mix(in srgb,var(--accent) 12%,var(--paper)); color:var(--accent); border-radius:2px; overflow:hidden; box-shadow:2px 3px 0 var(--shadow); }
+.album-cover { width:112px; height:112px; flex:0 0 112px; display:grid; place-items:center; background:color-mix(in srgb,var(--accent) 12%,var(--paper)); color:var(--accent); border-radius:8px; overflow:hidden; box-shadow:2px 3px 0 var(--shadow); }
 .album-cover img { width:100%; height:100%; object-fit:cover; }
 .track-status { display:flex; align-items:center; gap:6px; font-size:10px; color:var(--accent); margin-bottom:8px; text-transform:uppercase; letter-spacing:.7px; }
 .current-track h3 { font-size:19px; line-height:1.3; margin-bottom:7px; overflow-wrap:anywhere; }
@@ -40,12 +40,13 @@
 .recent-tracks { margin-top:25px; }
 .recent-tracks>h3 { font-size:24px; font-weight:400; color:var(--accent); margin-bottom:10px; }
 .recent-track { display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px dashed var(--border); }
-.album-cover.small { width:39px; height:39px; flex-basis:39px; box-shadow:none; }
+.album-cover.small { width:39px; height:39px; flex-basis:39px; border-radius:4px; box-shadow:none; }
 .recent-track>span:not(.album-cover) { flex:1; min-width:0; }
 .recent-track strong { display:block; font-size:12px; font-weight:500; overflow-wrap:anywhere; }
 .recent-track small { display:block; font-size:10px; color:var(--muted); margin-top:3px; }
 .recent-track>svg { flex-shrink:0; color:var(--accent); }
 .music-profile { display:flex; align-items:center; gap:7px; width:fit-content; margin-top:22px; color:var(--accent); }
+.music-profile .spotify-logo { display:block; width:88px; height:auto; }
 
 .extra-stickers { position:absolute; inset:0; pointer-events:none; z-index:0; }
 .extra-stickers>img { position:absolute; width:123px; height:auto; filter:drop-shadow(3px 8px 3px #0e1d2e55); }
@@ -111,7 +112,7 @@ button:disabled { opacity:.5; cursor:default; }
   .education-note .institution-heading h4 { font-size:12px; }
   .education-note .institution-heading p { font-size:11px; }
   .current-track { gap:14px; padding:15px; }
-  .album-cover { width:83px; height:83px; flex-basis:83px; }
+  .album-cover { width:83px; height:83px; flex-basis:83px; border-radius:4px; }
   .current-track h3 { font-size:16px; }
   .current-track p { font-size:12px; }
   .score-form>div { flex-direction:column; }

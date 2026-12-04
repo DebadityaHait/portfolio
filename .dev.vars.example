@@ -1,3 +1,4 @@
-# Copy to .dev.vars for local development. Never commit the real key.
-# Get a key at https://www.last.fm/api/account/create
-LASTFM_API_KEY=
+# Copy to .dev.vars for local development. Never commit real credentials.
+SPOTIFY_CLIENT_ID=
+SPOTIFY_CLIENT_SECRET=
+SPOTIFY_REFRESH_TOKEN=
