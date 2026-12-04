@@ -7,3 +7,6 @@
 .resume-viewer-page .textLayer { --min-font-size:1; --text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv:calc(1 / var(--min-font-size)); -webkit-text-size-adjust:none; text-size-adjust:none; }
 .resume-viewer-page .textLayer > :not(.markedContent), .resume-viewer-page .textLayer .markedContent span:not(.markedContent) { --font-height:0; --scale-x:1; --rotate:0deg; font-size:calc(var(--text-scale-factor) * var(--font-height)); transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
 .resume-viewer-page .textLayer .markedContent {display:contents}
+.resume-viewer-links {position:absolute;inset:0;z-index:2;pointer-events:none}
+.resume-viewer-links a {position:absolute;pointer-events:auto;cursor:pointer;border-radius:2px}
+.resume-viewer-links a:hover {background:#6d9db533}
